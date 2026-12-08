@@ -19,3 +19,5 @@ ios/Pods/
 *.p12
 *.mobileprovision
 **/key.properties
+*.pem
+*.key

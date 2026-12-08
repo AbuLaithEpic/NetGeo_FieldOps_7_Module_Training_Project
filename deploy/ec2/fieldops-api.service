@@ -1,0 +1,22 @@
+[Unit]
+Description=FieldOps training API (FastAPI / uvicorn)
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+User=fieldops
+Group=fieldops
+WorkingDirectory=/opt/fieldops/current/backend
+EnvironmentFile=/etc/fieldops/fieldops.env
+EnvironmentFile=/opt/fieldops/current/release.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/fieldops/current/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

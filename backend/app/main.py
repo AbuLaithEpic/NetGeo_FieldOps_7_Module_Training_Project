@@ -123,7 +123,7 @@ def send_incident_alert(settings: Settings, order: WorkOrder, incident: Incident
                      "Body": {"Text": {"Data": f"Work order #{order.id}: {order.title}\nSeverity: {incident.severity}\n{incident.message}"}}},
         )
         return "sent"
-    except (BotoCoreError, ClientError, Exception) as exc:
+    except (BotoCoreError, ClientError, Exception) as exc:  # noqa: BLE001 - an alert failure must never lose the incident
         logger.warning("ses_alert_failed type=%s", type(exc).__name__)
         return "failed"
 
@@ -166,7 +166,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(503, "Controlled training drill: readiness disabled")
         try:
             db.execute(text("SELECT COUNT(*) FROM users"))
-        except Exception:
+        except Exception:  # noqa: BLE001 - any database failure means "not ready" (503) for the load balancer
             raise HTTPException(503, "Database unavailable")
         return {"status": "ready", "project": settings.project_code, "release": settings.release_version, "environment": settings.app_env}
 
@@ -304,7 +304,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             boto3.client("s3", region_name=settings.aws_region).put_object(Bucket=settings.s3_bucket,
                 Key=key, Body=raw, ContentType=file.content_type, ServerSideEncryption="AES256")
-        except (BotoCoreError, ClientError, Exception) as exc:
+        except (BotoCoreError, ClientError, Exception) as exc:  # noqa: BLE001 - report any storage failure as 502, never leak details
             logger.warning("evidence_upload_failed type=%s", type(exc).__name__)
             raise HTTPException(502, "Evidence storage unavailable")
         record_audit(db, user.username, "work_order", order.id, "evidence_uploaded", {"s3_key": key})

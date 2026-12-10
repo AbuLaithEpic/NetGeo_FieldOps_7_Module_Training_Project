@@ -1,7 +1,9 @@
 import os
+
 from sqlalchemy import create_engine
-from .config import Settings
+
 from .bootstrap import initialize
+from .config import Settings
 
 
 def main():

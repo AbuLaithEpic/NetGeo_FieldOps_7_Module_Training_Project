@@ -1,8 +1,10 @@
 import os
+
 os.environ.setdefault("APP_SECRET", "test-bootstrap-secret-adequate-length-123")
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+
 from app.bootstrap import initialize
 from app.config import Settings
 from app.main import create_app

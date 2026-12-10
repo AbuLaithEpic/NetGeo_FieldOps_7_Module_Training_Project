@@ -1,0 +1,10 @@
+# Ruff settings for the FastAPI backend (used by `ruff check app tests` in CI).
+
+[lint.flake8-bugbear]
+# FastAPI dependency markers are designed to be used as argument defaults (B008).
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.params.Depends",
+    "fastapi.params.File",
+]

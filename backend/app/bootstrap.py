@@ -1,6 +1,8 @@
 import os
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 from .models import AuditEvent, Base, Incident, User, WorkOrder
 from .security import hash_password
 

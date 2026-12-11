@@ -1,0 +1,91 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"  # matches the EC2 instance (Ubuntu 26.04)
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check app tests
+      - name: Test
+        run: pytest -q
+
+  web:
+    name: Web build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          # Same origin as the server build: nginx serves the site and proxies /api and /health.
+          VITE_API_BASE_URL: /
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-dist-${{ github.sha }}
+          path: web/dist
+          retention-days: 14
+
+  deploy:
+    name: Deploy to EC2
+    needs: [backend, web]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-ec2
+      cancel-in-progress: false
+    environment:
+      name: ec2
+      url: http://${{ vars.EC2_HOST }}
+    steps:
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.EC2_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy ${{ github.sha }}
+        # The server only lets this key run "deploy <commit-sha>" (deploy/ec2/ci-deploy.sh), which
+        # builds that commit into /opt/fieldops/releases, health-checks it and rolls back on failure.
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "${{ vars.EC2_USER }}@${{ vars.EC2_HOST }}" "deploy $GITHUB_SHA"
+      - name: Smoke test public URL
+        run: |
+          base="http://${{ vars.EC2_HOST }}"
+          ready="$(curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "$base/health/ready")"
+          echo "$ready"
+          grep -q "\"release\":\"${GITHUB_SHA::7}\"" <<<"$ready" || { echo "Live release is not ${GITHUB_SHA::7}"; exit 1; }
+          curl -fsS -o /dev/null "$base/"
+          echo "Deployed $GITHUB_SHA to $base"

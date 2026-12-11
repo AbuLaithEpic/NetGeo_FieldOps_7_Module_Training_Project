@@ -85,6 +85,6 @@ sudo nginx -t -q
 sudo systemctl reload nginx
 
 log "deploy scripts -> $BASE/bin"
-install -m 755 "$HERE/deploy.sh" "$HERE/rollback.sh" "$BASE/bin/"
+install -m 755 "$HERE/deploy.sh" "$HERE/rollback.sh" "$HERE/ci-deploy.sh" "$BASE/bin/"
 
 log "done. Next: $BASE/bin/deploy.sh main"
